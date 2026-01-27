@@ -33,7 +33,39 @@ if hook_type == 'Notification':
     notification_message = data.get('message', '')
 
     if notification_type == 'permission_prompt':
-        message = f"🔐 Permission Required\n\n{notification_message}"
+        # Try to read the last tool context for more details
+        tool_details = ""
+        try:
+            with open('/tmp/claude-last-tool.json', 'r') as f:
+                tool_ctx = json.load(f)
+                tool_name = tool_ctx.get('tool_name', '')
+                tool_input = tool_ctx.get('tool_input', {})
+
+                if tool_name == 'Bash':
+                    cmd = tool_input.get('command', '')
+                    desc = tool_input.get('description', '')
+                    tool_details = f"\n\nCommand: {cmd[:200]}"
+                    if desc:
+                        tool_details += f"\n({desc})"
+                elif tool_name == 'Read':
+                    path = tool_input.get('file_path', '')
+                    tool_details = f"\n\nFile: {path}"
+                elif tool_name == 'Edit':
+                    path = tool_input.get('file_path', '')
+                    old_str = tool_input.get('old_string', '')[:150]
+                    new_str = tool_input.get('new_string', '')[:150]
+                    tool_details = f"\n\nFile: {path}\n\n- {old_str}\n+ {new_str}"
+                elif tool_name == 'Write':
+                    path = tool_input.get('file_path', '')
+                    content = tool_input.get('content', '')[:200]
+                    tool_details = f"\n\nFile: {path}\n\nContent:\n{content}..."
+                elif tool_input:
+                    # Show first 200 chars of input for other tools
+                    tool_details = f"\n\n{json.dumps(tool_input)[:200]}"
+        except:
+            pass
+
+        message = f"🔐 Permission Required\n\n{notification_message}{tool_details}"
         # Permission requests get Yes/No/Always buttons
         keyboard = {
             "inline_keyboard": [
@@ -47,7 +79,9 @@ if hook_type == 'Notification':
             ]
         }
     else:
-        message = f"📢 {notification_message}"
+        # Skip other notification types (like idle_prompt) - don't spam
+        import sys
+        sys.exit(0)
 
 elif hook_type == 'PreToolUse' or data.get('tool_input'):
     # AskUserQuestion hook
