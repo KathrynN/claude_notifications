@@ -18,22 +18,46 @@ else:
         f.write(stdin)
 
 data = json.loads(stdin)
-question = data.get('tool_input', {}).get('questions', [{}])[0].get('question', '')
 
-# Build message with options if present
-options = data.get('tool_input', {}).get('questions', [{}])[0].get('options', [])
-if options:
-    message_parts = [question, "", "Options:"]
-    for i, opt in enumerate(options, 1):
-        label = opt.get('label', '')
-        desc = opt.get('description', '')
-        message_parts.append(f"{i}. {label}")
-        if desc:
-            message_parts.append(f"   {desc}")
-    question = "\n".join(message_parts)
+# Detect hook type based on payload structure
+hook_type = data.get('hook_type', '')
+message = None
 
+if hook_type == 'Notification':
+    # Permission request notification
+    notification_type = data.get('notification_type', '')
+    title = data.get('title', '')
+    body = data.get('body', '')
 
-question = f"Claude: {question}"
+    if notification_type == 'permission':
+        message = f"🔐 Permission Required\n\n{title}\n\n{body}"
+    else:
+        message = f"📢 {title}\n\n{body}"
+
+elif hook_type == 'PreToolUse' or data.get('tool_input'):
+    # AskUserQuestion hook
+    question = data.get('tool_input', {}).get('questions', [{}])[0].get('question', '')
+    options = data.get('tool_input', {}).get('questions', [{}])[0].get('options', [])
+
+    if options:
+        message_parts = [question, "", "Options:"]
+        for i, opt in enumerate(options, 1):
+            label = opt.get('label', '')
+            desc = opt.get('description', '')
+            message_parts.append(f"{i}. {label}")
+            if desc:
+                message_parts.append(f"   {desc}")
+        message = "\n".join(message_parts)
+    else:
+        message = question
+
+    message = f"❓ Claude is asking:\n\n{message}"
+
+else:
+    # Fallback: try to extract any meaningful content
+    message = f"📨 Claude notification:\n\n{json.dumps(data, indent=2)[:500]}"
+
+question = message
 
 print(f"Sending message to Telegram: {question}")
 
