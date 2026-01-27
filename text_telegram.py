@@ -18,19 +18,22 @@ else:
 
 data = json.loads(stdin)
 
+# Debug: log all hook invocations
+with open('/tmp/claude-hook-debug.log', 'a') as debug_log:
+    debug_log.write(f"Hook called: {json.dumps(data)[:500]}\n\n")
+
 # Detect hook type based on payload structure
-hook_type = data.get('hook_type', '')
+hook_type = data.get('hook_event_name', '')
 message = None
 keyboard = None  # Inline keyboard for interactive responses
 
 if hook_type == 'Notification':
     # Permission request notification
     notification_type = data.get('notification_type', '')
-    title = data.get('title', '')
-    body = data.get('body', '')
+    notification_message = data.get('message', '')
 
-    if notification_type == 'permission':
-        message = f"🔐 Permission Required\n\n{title}\n\n{body}"
+    if notification_type == 'permission_prompt':
+        message = f"🔐 Permission Required\n\n{notification_message}"
         # Permission requests get Yes/No/Always buttons
         keyboard = {
             "inline_keyboard": [
@@ -44,7 +47,7 @@ if hook_type == 'Notification':
             ]
         }
     else:
-        message = f"📢 {title}\n\n{body}"
+        message = f"📢 {notification_message}"
 
 elif hook_type == 'PreToolUse' or data.get('tool_input'):
     # AskUserQuestion hook
