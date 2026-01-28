@@ -18,7 +18,7 @@ else:
 
 data = json.loads(stdin)
 
-# Debug: log all hook invocations
+# Debug: log all hook invocations (for troubleshooting)
 with open('/tmp/claude-hook-debug.log', 'a') as debug_log:
     debug_log.write(f"Hook called: {json.dumps(data)[:500]}\n\n")
 
@@ -34,11 +34,18 @@ if hook_type == 'Notification':
 
     if notification_type == 'permission_prompt':
         # Try to read the last tool context for more details
+        # Use session name in filename to avoid race conditions between Claude instances
+        session = os.environ.get('CLAUDE_TMUX_SESSION', 'default')
+        context_file = f'/tmp/claude-last-tool-{session}.json'
         tool_details = ""
         try:
-            with open('/tmp/claude-last-tool.json', 'r') as f:
+            with open(context_file, 'r') as f:
                 tool_ctx = json.load(f)
                 tool_name = tool_ctx.get('tool_name', '')
+
+                # Skip AskUserQuestion - it has its own dedicated handler via PreToolUse
+                if tool_name == 'AskUserQuestion':
+                    sys.exit(0)
                 tool_input = tool_ctx.get('tool_input', {})
 
                 if tool_name == 'Bash':
